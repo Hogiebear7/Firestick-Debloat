@@ -1,0 +1,173 @@
+@font-face{
+  font-family:'Geist';
+  src:url('fonts/Geist-Variable.ttf');
+  font-weight:100 900;
+  font-display:swap;
+}
+@font-face{
+  font-family:'Teko';
+  src:url('fonts/Teko-Variable.woff2') format('woff2');
+  font-weight:300 700;
+  font-display:swap;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;width:100%;overflow:hidden;background:#05070d;
+  font-family:'Geist','Roboto',sans-serif;color:#fff;-webkit-user-select:none;user-select:none;}
+
+/* Background = a cross-fading PHOTO SLIDESHOW (two layers that fade over each other) with a fixed
+   scrim+vignette overlay on top for text legibility. Photos are read from /sdcard/Pictures/CleanFrame
+   at runtime (see Bridge.getWallpapers); the bundled wallpaper.jpg is the base so it's never blank. */
+#photos{position:fixed;inset:0;z-index:0;background:#05070d url('wallpaper.jpg') center/cover no-repeat;}
+/* Each slide = the WHOLE photo fitted on screen (.phfg, background-size:contain, never cropped), sitting
+   over a BLURRED, darkened, zoomed copy of the same photo (.phbg) that fills the leftover bars — the
+   digital-photo-frame look. .ph is just the fading container (both children fade together). An exact-16:9
+   photo fills the frame so the blur is hidden behind it. The blur is filter-based and only recomputed
+   when a slide changes (once per ~90s), so it's cheap on the stick. */
+.ph{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease-in-out;will-change:opacity;}
+.ph.show{opacity:1;}
+.phbg{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;
+  filter:blur(28px) brightness(.5);transform:scale(1.12);will-change:transform;}
+.phfg{position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;}
+/* The scrim is its own fixed surface so the SAME darkening applies over every photo. */
+#scrim{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:
+    linear-gradient(180deg,
+      rgba(5,7,13,.52) 0%,
+      rgba(5,7,13,.16) 32%,
+      rgba(5,7,13,.10) 48%,
+      rgba(5,7,13,.62) 80%,
+      rgba(5,7,13,.95) 100%),
+    radial-gradient(130% 92% at 50% 36%, rgba(0,0,0,0) 54%, rgba(0,0,0,.46) 100%);
+  background-size:cover,cover;
+  background-position:center,center;
+  background-repeat:no-repeat,no-repeat;}
+
+#top{position:fixed;top:7.5vh;left:6.2vw;z-index:2;transition:opacity .8s ease;}
+/* Clock + date in Teko Bold (tall condensed). */
+#clock{font-family:'Teko',sans-serif;font-size:15vw;font-weight:700;letter-spacing:.005em;line-height:.82;
+  font-variant-numeric:tabular-nums;text-shadow:0 2px 24px rgba(0,0,0,.6);}
+#date{font-family:'Teko',sans-serif;font-size:3vw;font-weight:600;letter-spacing:.03em;line-height:1;
+  margin-top:.6vh;opacity:.88;text-transform:uppercase;text-shadow:0 1px 10px rgba(0,0,0,.5);}
+
+/* --- Now-playing mini player (below the date) --- */
+#np{display:flex;align-items:center;gap:1vw;margin-top:2.6vh;max-width:54vw;
+  background:rgba(9,12,19,.52);border:1px solid rgba(255,255,255,.10);border-radius:14px;
+  padding:1vh 1.4vw 1vh 1vh;transition:opacity .45s ease,transform .45s ease;}
+#np.np-hidden{opacity:0;transform:translateY(-.6vh);visibility:hidden;pointer-events:none;}
+#np-art{width:3.6vw;height:3.6vw;flex:0 0 auto;border-radius:9px;background-size:cover;
+  background-position:center;background-color:rgba(255,255,255,.07);box-shadow:0 2px 10px rgba(0,0,0,.45);}
+#np-art.empty{display:none;}
+#np-eq{display:none;align-items:flex-end;gap:2px;height:3vw;flex:0 0 auto;padding:0 .2vw;}
+#np.playing #np-eq{display:flex;}
+#np-eq span{width:.34vw;border-radius:2px;background:linear-gradient(180deg,#8fd0ff,#3a86ff);height:35%;
+  animation:eq .9s ease-in-out infinite;}
+#np-eq span:nth-child(2){animation-delay:.18s;height:70%;}
+#np-eq span:nth-child(3){animation-delay:.36s;height:50%;}
+#np-eq span:nth-child(4){animation-delay:.54s;height:85%;}
+@keyframes eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+#np-eq span{transform-origin:bottom;}
+#np-info{min-width:0;}
+#np-title{font-size:1.5vw;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw;}
+#np-sub{font-size:1.1vw;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw;margin-top:.4vh;}
+#np-dot{margin:0 .45vw;opacity:.55;}
+
+/* Transport controls: shown whenever something is in the player (playing OR paused). */
+#np-controls{display:none;align-items:center;gap:.9vw;margin-left:1.4vw;flex:0 0 auto;}
+#np:not(.np-hidden) #np-controls{display:flex;}
+.np-btn{width:3vw;height:3vw;border-radius:50%;padding:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+  transition:transform .12s ease,background .12s ease,border-color .12s ease,color .12s ease;}
+#np-play{width:3.7vw;height:3.7vw;}
+.np-btn svg{width:52%;height:52%;fill:currentColor;display:block;}
+.np-btn.focused{background:#fff;color:#0a0d14;border-color:#fff;transform:scale(1.14);}
+/* Play/pause icon reflects state: pause icon while playing, play icon while paused. */
+#np-play .ic-play{display:none;}
+#np:not(.playing) #np-play .ic-pause{display:none;}
+#np:not(.playing) #np-play .ic-play{display:block;}
+
+#dockwrap{position:fixed;left:0;right:0;bottom:6.5vh;z-index:2;}
+#docklabel{font-size:1.45vw;font-weight:500;letter-spacing:.18em;text-transform:uppercase;
+  opacity:.55;margin:0 0 2vh 6.2vw;}
+/* Dock is promoted to ONE GpU layer (translate3d + will-change), so left/right scroll is a cheap
+   compositor move instead of a repaint. */
+#dock{display:flex;align-items:flex-end;gap:1.7vw;padding:2vh 6.2vw 3vh;white-space:nowrap;
+  transform:translate3d(0,0,0);will-change:transform;
+  transition:transform .2s cubic-bezier(.22,.7,.2,1);}
+
+/* No box-shadow anywhere on tiles: animating shadows was the #1 cause of focus-move jank, and even
+   static shadows on 10+ rounded/clipped tiles cost fill-rate. Focus is pure transform + border. */
+.tile{position:relative;flex:0 0 auto;border-radius:16px;overflow:hidden;
+  background:rgba(22,26,36,.55);
+  border:2px solid rgba(255,255,255,.09);
+  transition:transform .16s ease-out;
+  display:flex;align-items:center;justify-content:center;}
+.tile.banner{width:22vw;height:12.4vw;}
+.tile.icon{width:12vw;height:12.4vw;flex-direction:column;gap:1vh;padding:1vh;}
+.tile img.b{width:100%;height:100%;object-fit:cover;display:block;}
+.tile img.i{width:5.4vw;height:5.4vw;border-radius:14px;object-fit:contain;}
+.tile .lbl{font-size:1.35vw;font-weight:500;opacity:.92;max-width:94%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}
+
+.tile.noimg{width:15vw;height:12.4vw;
+  background:linear-gradient(145deg,rgba(40,46,60,.82),rgba(20,24,34,.82));}
+.tile.noimg .lbl.big{font-size:2vw;font-weight:600;letter-spacing:.01em;white-space:normal;
+  line-height:1.15;padding:0 1vw;}
+
+.tile.focused{
+  transform:translate3d(0,-1.4vh,0) scale(1.06);
+  border-color:rgba(255,255,255,.92);
+}
+/* Static focus ring (outline paints once on state change; no per-frame cost, no shadow blur). */
+.tile.focused::after{content:"";position:absolute;inset:0;border-radius:14px;
+  outline:2px solid rgba(255,255,255,.35);outline-offset:-4px;pointer-events:none;}
+
+#gearhint{position:fixed;top:8.5vh;right:6vw;z-index:2;opacity:.6;font-size:3vw;}
+#gear.focused{opacity:1;transform:scale(1.15);}
+#gear{display:inline-block;transition:transform .15s,opacity .15s;}
+
+#dock::-webkit-scrollbar{display:none;}
+
+/* "Add photos" hint (bottom-left): the address a phone on the same WiFi opens to add slideshow
+   photos. HIDDEN by default (so visitors don't see the stick's address) and revealed only when
+   the user presses D-pad Down — app.js toggles the .show class. */
+#addr{position:fixed;left:6.2vw;bottom:2.4vh;z-index:2;font-size:1.3vw;font-weight:500;
+  letter-spacing:.02em;color:rgba(255,255,255,.62);text-shadow:0 1px 8px rgba(0,0,0,.6);
+  opacity:0;visibility:hidden;transform:translateY(1vh);pointer-events:none;
+  background:rgba(9,12,19,.42);border:1px solid rgba(255,255,255,.08);border-radius:12px;
+  padding:.9vh 1.4vw;transition:opacity .3s ease,transform .3s ease;}
+#addr.show{opacity:1;visibility:visible;transform:translateY(0);}
+#addr.focused{color:rgba(255,255,255,.95);border-color:rgba(255,255,255,.5);
+  background:rgba(9,12,19,.62);}
+#addr .addr-ic{margin-right:.5vw;opacity:.9;}
+#addr .addr-url{color:#fff;font-variant-numeric:tabular-nums;}
+body.dimmed #addr{opacity:0;visibility:hidden;}
+
+/* After 10s of no input the dock shrinks and drops lower (and the label + bottom scrim fade) so the
+   wallpaper/slideshow shows more. Any key press removes .dimmed and restores it. */
+#dockwrap{transition:transform .55s cubic-bezier(.22,.7,.2,1),opacity .55s ease;}
+#docklabel{transition:opacity .4s ease;}
+#scrim{transition:opacity .55s ease;}
+body.dimmed #dockwrap{transform:translateY(2.4vh) scale(.8);transform-origin:50% 100%;opacity:.12;}
+body.dimmed #docklabel{opacity:0;}
+body.dimmed #scrim{opacity:.72;}
+/* Idle burn-in protection: after DIM_MS of no remote input, fade the bright white UI — the clock,
+   date and music player (all inside #top), the app dock (above) and the gear — right down, leaving
+   just the slowly drifting slideshow (an ambient photo-frame look). Any remote press restores it
+   instantly (wake() in app.js). The TV's own screensaver stays on as a backstop. */
+#gear,#gearhint{transition:opacity .8s ease;}
+body.dimmed #top{opacity:.1;}
+body.dimmed #gear,body.dimmed #gearhint{opacity:0;}
+
+/* Stage 2 (deep idle, after DEEP_MS): fade EVERYTHING fully out except a faint now-playing player
+   parked in the bottom-left corner (and only while music plays — .np-hidden keeps visibility:hidden
+   when nothing is playing, so the screen is then pure slideshow). #top is restored to opacity:1 here so
+   the player controls its own fade independently of the now-hidden clock/date (an ancestor's opacity
+   would otherwise multiply into it). */
+#clock,#date{transition:opacity .9s ease;}
+body.deep #top{opacity:1;}
+body.deep #clock,body.deep #date{opacity:0;}
+body.deep #dockwrap{opacity:0;}
+body.deep #gear,body.deep #gearhint{opacity:0;}
+body.deep #np{position:fixed;left:5vw;bottom:4vh;top:auto;margin-top:0;max-width:46vw;opacity:.22;
+  transition:opacity .9s ease;}

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.conor.cflauncher"
+    android:versionCode="35"
+    android:versionName="4.1">
+
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Lets the wake guard see which app was foreground before sleep. Appop-granted over adb. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- Reads the user's wallpaper photos from /sdcard/Pictures/CleanFrame for the background
+         slideshow. targetSdk 28 keeps legacy storage on A11, so this + the grant is enough. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- The built-in uploader WRITES phone-uploaded photos into /sdcard/Pictures/CleanFrame.
+         On a legacy-storage app (targetSdk 28) that needs the write permission + grant. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Required so the built-in photo-uploader can open a ServerSocket on the local network. A
+         phone on the same WiFi opens http://<stick-ip>:8766 in any browser to add slideshow photos. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:banner="@android:drawable/sym_def_app_icon"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+
+        <activity
+            android:name=".LauncherActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Keeps the process warm and re-opens CleanFrame when the stick wakes. -->
+        <service
+            android:name=".WakeService"
+            android:exported="false" />
+
+        <!-- Android 10+ blocks background-activity-start, which kills WakeService's wake relaunch on
+             Fire OS 8. An accessibility service is exempt, so this one re-opens CleanFrame whenever
+             the Amazon launcher comes to the foreground (wake / Home / app exit). Enabled over adb. -->
+        <service
+            android:name=".RelaunchService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_config" />
+        </service>
+
+        <!-- Enabling this (over adb) grants notification access, which MediaSessionManager needs so
+             the now-playing mini player can read the active media session (Spotify, etc.). -->
+        <service
+            android:name=".MediaNotificationListener"
+            android:label="CleanFrame Now Playing"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Starts the wake-watcher (and CleanFrame) after a cold boot. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="photos">
+    <div class="ph" id="phA"><div class="phbg"></div><div class="phfg"></div></div>
+    <div class="ph" id="phB"><div class="phbg"></div><div class="phfg"></div></div>
+  </div>
+  <div id="scrim"></div>
+
+  <div id="top">
+    <div id="clock">--:--</div>
+    <div id="date">&nbsp;</div>
+
+    <!-- Now-playing mini player: appears only when something is playing (Spotify, etc.). -->
+    <div id="np" class="np-hidden">
+      <div id="np-art"></div>
+      <div id="np-eq"><span></span><span></span><span></span><span></span></div>
+      <div id="np-info">
+        <div id="np-title"></div>
+        <div id="np-sub">
+          <span id="np-artist"></span>
+          <span id="np-dot">·</span>
+          <span id="np-app"></span>
+        </div>
+      </div>
+
+      <!-- Transport controls (D-pad: Up from the dock focuses these when music is playing). -->
+      <div id="np-controls">
+        <button class="np-btn" id="np-prev" data-act="prev" aria-label="Previous">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2.2v12H6zM20 6v12L9.5 12z"/></svg>
+        </button>
+        <button class="np-btn" id="np-play" data-act="playpause" aria-label="Play or pause">
+          <svg class="ic-pause" viewBox="0 0 24 24"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+          <svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg>
+        </button>
+        <button class="np-btn" id="np-next" data-act="next" aria-label="Next">
+          <svg viewBox="0 0 24 24"><path d="M15.8 6H18v12h-2.2zM4 6l10.5 6L4 18z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dockwrap">
+    <div id="docklabel">Your apps</div>
+    <div id="dock"></div>
+  </div>
+
+  <div id="gearhint"><span id="gear">&#9881;</span></div>
+
+  <!-- How to add photos from a phone: the stick's web address (filled in by app.js). Hidden by
+       default; revealed only when the user presses D-pad Down, so guests don't see it. -->
+  <div id="addr"><span class="addr-ic">&#128247;</span>Add photos &rarr; <span class="addr-url"></span></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CleanFrame</string>
+    <string name="accessibility_desc">Lets CleanFrame return to the foreground when the Amazon launcher appears, so CleanFrame acts as your home screen.</string>
+</resources>

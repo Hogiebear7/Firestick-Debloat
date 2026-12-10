@@ -1,0 +1,420 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CleanFrame • Add photos</title>
+<style>
+  :root{
+    --bg:#05070d; --card:#11151f; --line:rgba(255,255,255,.10);
+    --mut:rgba(255,255,255,.55); --ac:#3a86ff; --gold:#ffcf5c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;background:var(--bg);color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    padding:max(18px,env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));}
+  h1{font-size:22px;margin:4px 0 2px;font-weight:700;}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 20px;line-height:1.4;}
+  h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);
+    margin:30px 0 10px;font-weight:600;}
+  .count{color:var(--mut);font-weight:400;text-transform:none;letter-spacing:0;}
+
+  .drop{border:1.5px dashed var(--line);border-radius:18px;padding:28px 18px;text-align:center;background:var(--card);}
+  .drop .ico{font-size:38px;line-height:1;}
+  .drop p{margin:10px 0 0;color:var(--mut);font-size:14px;}
+  input[type=file]{display:none;}
+  .btn{display:inline-block;background:var(--ac);color:#fff;border:0;border-radius:999px;
+    padding:13px 24px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;}
+  .btn:active{opacity:.85;}
+  .btn.ghost{background:transparent;border:1px solid var(--line);}
+  .btn[disabled]{opacity:.5;}
+  .drop .btn{margin-top:14px;}
+
+  /* Review strip: the photos just picked, each editable before upload */
+  #review{display:none;margin-top:18px;}
+  #review.on{display:block;}
+  #strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
+  .item{position:relative;flex:0 0 auto;width:150px;}
+  .item .frame{width:150px;height:84px;border-radius:12px;overflow:hidden;background:var(--card);
+    border:1px solid var(--line);position:relative;}
+  .item .frame img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
+  .item .edited{position:absolute;left:6px;top:6px;background:rgba(58,134,255,.92);color:#fff;
+    font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:6px;display:none;}
+  .item.ed .edited{display:block;}
+  .item .x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;
+    background:#e03131;color:#fff;font-size:14px;line-height:24px;padding:0;cursor:pointer;z-index:2;}
+  .item .edit{display:block;width:100%;margin-top:7px;background:transparent;border:1px solid var(--line);
+    color:#fff;border-radius:9px;padding:7px 0;font-size:13px;font-weight:600;cursor:pointer;}
+  .item .edit:active{background:rgba(255,255,255,.06);}
+  #actions{display:flex;gap:10px;margin-top:14px;}
+  #actions .btn{flex:1;}
+  #msg{text-align:center;font-size:14px;margin:12px 0 0;min-height:18px;color:#7dd3a0;}
+
+  /* Showcase explainer + banner */
+  .hint{color:var(--mut);font-size:12.5px;margin:-4px 0 12px;line-height:1.45;}
+  #scNote{display:none;align-items:center;gap:8px;background:rgba(255,207,92,.12);
+    border:1px solid rgba(255,207,92,.35);color:#ffe3a0;border-radius:12px;
+    padding:10px 12px;font-size:13px;margin:0 0 12px;}
+  #scNote.on{display:flex;}
+
+  /* Grid of photos currently on the TV */
+  #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .cell{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--card);
+    border:1px solid var(--line);cursor:pointer;transition:opacity .15s ease;}
+  .cell img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
+  .cell.off{opacity:.45;}
+  .cell.off::after{content:"HIDDEN";position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    font-size:9px;font-weight:700;letter-spacing:.08em;background:rgba(0,0,0,.62);color:#fff;
+    padding:3px 7px;border-radius:6px;z-index:1;}
+  .star{position:absolute;left:5px;top:5px;width:30px;height:30px;border-radius:50%;border:0;
+    background:rgba(0,0,0,.5);font-size:16px;line-height:30px;padding:0;cursor:pointer;z-index:2;color:#fff;}
+  .cell.live .star{color:var(--gold);}
+  .del{position:absolute;top:5px;right:5px;width:30px;height:30px;border-radius:50%;border:0;
+    background:rgba(0,0,0,.6);color:#fff;font-size:15px;line-height:30px;padding:0;cursor:pointer;z-index:2;}
+  .cellbar{position:absolute;left:5px;right:5px;bottom:5px;display:flex;gap:5px;z-index:3;}
+  .cb{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:999px;
+    padding:7px 4px;font-size:11.5px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;
+    background:rgba(0,0,0,.62);color:#fff;}
+  .cb.now{background:rgba(58,134,255,.94);}
+  .cb:active{opacity:.85;}
+  .empty{color:var(--mut);font-size:14px;padding:8px 2px;}
+  #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(18px);background:rgba(58,134,255,.96);color:#fff;font-size:14px;
+    font-weight:600;padding:11px 18px;border-radius:999px;opacity:0;pointer-events:none;z-index:60;
+    box-shadow:0 6px 24px rgba(0,0,0,.4);transition:opacity .25s ease,transform .25s ease;}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* Full-screen editor */
+  #editor{position:fixed;inset:0;z-index:50;background:rgba(3,4,8,.96);display:none;
+    flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));}
+  #editor.on{display:flex;}
+  #editor .etitle{font-size:15px;font-weight:600;margin:2px 0 4px;}
+  #editor .ehint{color:var(--mut);font-size:12px;margin:0 0 12px;}
+  #edwrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;}
+  #edcanvas{border-radius:12px;background:#000;touch-action:none;max-width:100%;
+    box-shadow:0 0 0 1px var(--line);}
+  #edtools{display:flex;align-items:center;gap:12px;margin:14px 2px 2px;}
+  #edtools .rotate{background:transparent;border:1px solid var(--line);color:#fff;border-radius:10px;
+    padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  #zoom{flex:1;}
+  .revert{display:block;width:100%;margin:0 0 10px;background:rgba(255,207,92,.14);
+    border:1px solid rgba(255,207,92,.45);color:var(--gold);border-radius:10px;padding:9px 14px;
+    font-size:13px;font-weight:700;cursor:pointer;}
+  .revert:active{opacity:.85;}
+  input[type=range]{accent-color:var(--ac);}
+  #edbtns{display:flex;gap:10px;margin-top:14px;}
+  #edbtns .btn{flex:1;}
+</style>
+</head>
+<body>
+  <h1>Add photos to the TV</h1>
+  <p class="sub">Pick pictures from your phone. Reframe or rotate them if you like, then send &mdash; they show on the TV right away.</p>
+
+  <label class="drop" for="f">
+    <div class="ico">🖼️</div>
+    <p>Tap to choose photos from your phone</p>
+    <span class="btn">Choose photos</span>
+  </label>
+  <input id="f" type="file" accept="image/*" multiple>
+
+  <div id="review">
+    <h2>Ready to send <span class="count" id="rcount"></span></h2>
+    <div id="strip"></div>
+    <div id="actions">
+      <button class="btn ghost" id="more">Add more</button>
+      <button class="btn" id="send">Send to TV</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+
+  <h2>On the TV now <span class="count" id="cnt"></span></h2>
+  <p class="hint">Tap a photo to <b style="color:var(--gold)">★ showcase</b> it. Showcase some and <b>only those</b> play on the TV &mdash; the rest stay saved but hidden. Showcase none to play them all. Use <b>✏️ Edit</b> to reframe/rotate a photo or <b>▶ Show</b> to put it on the TV now.</p>
+  <div id="scNote"><span>★</span><span>Showcase is on &mdash; only starred photos are playing on the TV.</span></div>
+  <div id="grid"><div class="empty">Loading…</div></div>
+
+  <div id="toast"></div>
+
+  <!-- Full-screen reframe / rotate editor -->
+  <div id="editor">
+    <div class="etitle">Reframe for the TV</div>
+    <div class="ehint">The whole photo is shown; the bright box is what the TV displays. Zoom in to fill it, drag to move, ⟳ to rotate.</div>
+    <button class="revert" id="erevert" style="display:none">↩ Revert to original</button>
+    <div id="edwrap"><canvas id="edcanvas"></canvas></div>
+    <div id="edtools">
+      <button class="rotate" id="erot">⟳ Rotate</button>
+      <button class="rotate" id="ereset">⤢ Reset</button>
+      <input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
+    </div>
+    <div id="edbtns">
+      <button class="btn ghost" id="ecancel">Cancel</button>
+      <button class="btn" id="edone">Done</button>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var f=document.getElementById('f'), review=document.getElementById('review'),
+      strip=document.getElementById('strip'), rcount=document.getElementById('rcount'),
+      msg=document.getElementById('msg'), grid=document.getElementById('grid'),
+      cnt=document.getElementById('cnt'), scNote=document.getElementById('scNote'),
+      sendBtn=document.getElementById('send'), toast=document.getElementById('toast');
+
+  var picks=[];      // {id,file,name,blob(edited or null),url}
+  var nextId=1;
+
+  function human(n){return n+(n===1?' photo':' photos');}
+  function ext(name){var m=/\.(jpg|jpeg|png|webp|bmp)$/i.exec(name||'');return m?m[0]:'';}
+  function asJpg(name){var e=ext(name);return e? name.slice(0,name.length-e.length)+'.jpg' : (name||'photo')+'.jpg';}
+
+  // --- picking ---
+  f.addEventListener('change',function(){
+    var files=Array.prototype.slice.call(f.files||[]);
+    files.forEach(function(file){
+      var p={id:nextId++,file:file,name:file.name||('photo'+nextId+'.jpg'),blob:null,url:URL.createObjectURL(file)};
+      picks.push(p);
+    });
+    f.value='';
+    renderStrip();
+  });
+  document.getElementById('more').addEventListener('click',function(){f.click();});
+
+  function renderStrip(){
+    strip.innerHTML='';
+    if(!picks.length){review.classList.remove('on');rcount.textContent='';return;}
+    review.classList.add('on');
+    rcount.textContent='('+human(picks.length)+')';
+    picks.forEach(function(p){
+      var it=document.createElement('div'); it.className='item'+(p.blob?' ed':'');
+      var fr=document.createElement('div'); fr.className='frame';
+      var im=document.createElement('img'); im.src=p.url; fr.appendChild(im);
+      var ed=document.createElement('div'); ed.className='edited'; ed.textContent='REFRAMED'; fr.appendChild(ed);
+      var x=document.createElement('button'); x.className='x'; x.innerHTML='✕';
+      x.onclick=function(){removePick(p.id);};
+      var eb=document.createElement('button'); eb.className='edit'; eb.textContent=p.blob?'Edit again':'Rotate / reframe';
+      eb.onclick=function(){openEditor(p);};
+      it.appendChild(fr); it.appendChild(x); it.appendChild(eb);
+      strip.appendChild(it);
+    });
+  }
+  function removePick(id){
+    picks=picks.filter(function(p){ if(p.id===id){ try{URL.revokeObjectURL(p.url);}catch(e){} return false;} return true; });
+    renderStrip();
+  }
+
+  // --- upload ---
+  sendBtn.addEventListener('click',function(){
+    if(!picks.length)return;
+    var fd=new FormData();
+    picks.forEach(function(p){
+      if(p.blob){ fd.append('photo',p.blob,asJpg(p.name)); }
+      else { fd.append('photo',p.file,p.name); }
+    });
+    msg.style.color='#fff'; msg.textContent='Sending…'; sendBtn.disabled=true;
+    fetch('/upload',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
+      msg.style.color='#7dd3a0'; msg.textContent='Added '+human(d.ok||0)+' ✔';
+      picks.forEach(function(p){try{URL.revokeObjectURL(p.url);}catch(e){}});
+      picks=[]; renderStrip(); sendBtn.disabled=false; load();
+    }).catch(function(){
+      msg.style.color='#ff8a8a'; msg.textContent='Send failed — check the WiFi connection.'; sendBtn.disabled=false;
+    });
+  });
+
+  // --- grid (photos on the TV) with showcase toggle ---
+  function load(){
+    var LOADV=Date.now();   // cache-bust token for this refresh, so edited thumbs update
+    fetch('/list').then(function(r){return r.json();}).then(function(list){
+      cnt.textContent=list.length?'('+human(list.length)+')':'';
+      var anyLive=list.some(function(x){return x.live;});
+      scNote.classList.toggle('on',anyLive);
+      if(!list.length){grid.innerHTML='<div class="empty">No photos yet. Add some above ↑</div>';return;}
+      grid.innerHTML='';
+      list.forEach(function(it){
+        var name=it.n, live=!!it.live, hasOrig=!!it.orig;
+        var c=document.createElement('div'); c.className='cell'+(live?' live':'')+((anyLive&&!live)?' off':'');
+        var im=document.createElement('img'); im.loading='lazy';
+        im.src='/thumb?name='+encodeURIComponent(name)+'&v='+LOADV; // &v busts the cache after an edit/revert
+        var star=document.createElement('button'); star.className='star'; star.innerHTML=live?'★':'☆';
+        star.title='Showcase on the TV';
+        star.onclick=function(e){e.stopPropagation();toggleLive(name);};
+        var del=document.createElement('button'); del.className='del'; del.innerHTML='✕';
+        del.onclick=function(e){e.stopPropagation();
+          if(!confirm('Remove this photo from the TV?'))return;
+          fetch('/delete',{method:'POST',body:name}).then(function(){load();});};
+        var bar=document.createElement('div'); bar.className='cellbar';
+        var edit=document.createElement('button'); edit.className='cb edit'; edit.innerHTML='✏️ Edit';
+        edit.title='Rotate / reframe this photo';
+        edit.onclick=function(e){e.stopPropagation();editExisting(name,hasOrig);};
+        var now=document.createElement('button'); now.className='cb now'; now.innerHTML='▶ Show';
+        now.title='Show on the TV now';
+        now.onclick=function(e){e.stopPropagation();showNow(name);};
+        bar.appendChild(edit); bar.appendChild(now);
+        c.onclick=function(){toggleLive(name);};   // tapping the photo showcases it
+        c.appendChild(im); c.appendChild(star); c.appendChild(del); c.appendChild(bar);
+        grid.appendChild(c);
+      });
+    }).catch(function(){ grid.innerHTML='<div class="empty">Could not load photos.</div>'; });
+  }
+  function toggleLive(name){
+    fetch('/live',{method:'POST',body:name}).then(function(){load();}).catch(function(){});
+  }
+  // "Show now": put this exact photo on the TV immediately for the normal slide period, then rotation resumes.
+  function showNow(name){
+    fetch('/shownow',{method:'POST',body:name}).then(function(r){return r.json();}).then(function(d){
+      flash(d.ok ? 'Showing on the TV ▶' : 'Could not show that one');
+    }).catch(function(){ flash('Could not reach the TV'); });
+  }
+  function flash(t){
+    toast.textContent=t; toast.classList.add('on');
+    clearTimeout(flash._t); flash._t=setTimeout(function(){toast.classList.remove('on');},1600);
+  }
+
+  /* ============================ EDITOR (crop / reframe + rotate) ============================
+     Shows the WHOLE photo (contain) with a bright 16:9 crop box over it; everything outside the box
+     is dimmed. At zoom=1 the whole photo fits inside the box (nothing cropped). Drag to move, slide
+     to zoom IN to fill the box, ⟳ to rotate 90°. On Done we render ONLY the box region to 1600×900. */
+  var editor=document.getElementById('editor'), canvas=document.getElementById('edcanvas'),
+      ctx=canvas.getContext('2d'), zoom=document.getElementById('zoom');
+  var EDITING=null, img=null, rot=0, scale=1, ox=0, oy=0, cw=0, ch=0;
+  var BOX={x:0,y:0,w:0,h:0};   // the 16:9 crop window, centred on the canvas
+  var dragging=false, lastX=0, lastY=0;
+
+  function rotDims(){ // natural dims after the current rotation
+    return (rot%180===0)? {w:img.naturalWidth,h:img.naturalHeight} : {w:img.naturalHeight,h:img.naturalWidth};
+  }
+  function baseScale(){ var d=rotDims(); return Math.min(BOX.w/d.w, BOX.h/d.h); } // CONTAIN to the box
+  function drawScale(){ return baseScale()*scale; }
+  function clamp(){
+    // the box is centred on the canvas, so offsets are measured from the box centre
+    var d=rotDims(), s=drawScale();
+    var dw=d.w*s, dh=d.h*s;
+    var mx=Math.max(0,(dw-BOX.w)/2), my=Math.max(0,(dh-BOX.h)/2);
+    if(ox>mx)ox=mx; if(ox<-mx)ox=-mx;
+    if(oy>my)oy=my; if(oy<-my)oy=-my;
+    return my;
+  }
+  function drawImgOn(cx,centerX,centerY,factor){
+    var s=drawScale()*factor;
+    cx.save();
+    cx.translate(centerX+ox*factor, centerY+oy*factor);
+    cx.rotate(rot*Math.PI/180);
+    cx.scale(s,s);
+    cx.drawImage(img, -img.naturalWidth/2, -img.naturalHeight/2);
+    cx.restore();
+  }
+  function redraw(){
+    ctx.clearRect(0,0,cw,ch);
+    ctx.fillStyle='#05070d'; ctx.fillRect(0,0,cw,ch);
+    drawImgOn(ctx, cw/2, ch/2, 1);                      // the whole photo, centred
+    ctx.save();                                          // dim everything OUTSIDE the crop box
+    ctx.fillStyle='rgba(5,7,13,.60)'; ctx.beginPath();
+    ctx.rect(0,0,cw,ch); ctx.rect(BOX.x,BOX.y,BOX.w,BOX.h);
+    ctx.fill('evenodd'); ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.96)'; ctx.lineWidth=2; // the crop-box border
+    ctx.strokeRect(BOX.x+1,BOX.y+1,BOX.w-2,BOX.h-2);
+  }
+  // Render ONLY the crop box region (the box centre maps to the output centre).
+  function paintOutput(c,W,H){
+    var cx=c.getContext('2d');
+    cx.clearRect(0,0,W,H); cx.fillStyle='#000'; cx.fillRect(0,0,W,H);
+    drawImgOn(cx, W/2, H/2, W/BOX.w);
+  }
+
+  function sizeCanvas(){
+    // Total canvas fits the screen (so CSS max-width never rescales it and breaks drag mapping);
+    // the crop box sits inside, with a dim margin M all round.
+    var total=Math.min(window.innerWidth-32, 560), M=24;
+    cw=Math.round(total);
+    var boxW=cw-M*2, boxH=Math.round(boxW*9/16);
+    ch=boxH+M*2;
+    canvas.width=cw; canvas.height=ch;
+    canvas.style.width=cw+'px'; canvas.style.height=ch+'px';
+    BOX={x:M,y:M,w:boxW,h:boxH};
+  }
+
+  // Edit a photo that's ALREADY on the TV: open the editor on its full-res current file.
+  function editExisting(name,hasOrig){
+    openEditor({existing:true, name:name, hasOrig:!!hasOrig,
+                url:'/photo?name='+encodeURIComponent(name)+'&t='+Date.now()});
+  }
+  function openEditor(p){
+    EDITING=p;
+    // "Revert to original" only for an existing photo that has a saved original (i.e. been edited before)
+    document.getElementById('erevert').style.display = (p.existing && p.hasOrig) ? 'block' : 'none';
+    img=new Image();
+    img.onload=function(){
+      sizeCanvas();
+      rot=0; scale=1; ox=0; oy=0;   // open with the WHOLE photo centred inside the crop box
+      clamp();
+      zoom.value=1;
+      editor.classList.add('on');
+      redraw();
+    };
+    img.onerror=function(){ msg.style.color='#ff8a8a'; msg.textContent='Could not open that photo to edit.'; };
+    img.src = p.url;
+  }
+  function closeEditor(){ editor.classList.remove('on'); EDITING=null; img=null; }
+
+  zoom.addEventListener('input',function(){ scale=parseFloat(zoom.value)||1; clamp(); redraw(); });
+  document.getElementById('erot').addEventListener('click',function(){
+    rot=(rot+90)%360; scale=1; zoom.value=1; ox=0; oy=0; clamp(); redraw();
+  });
+  // Reset the current framing back to the whole photo, centred (before saving).
+  document.getElementById('ereset').addEventListener('click',function(){
+    rot=0; scale=1; zoom.value=1; ox=0; oy=0; clamp(); redraw();
+  });
+  // Revert a photo to the original kept on its first edit (undoes a saved edit, even an over-zoom).
+  document.getElementById('erevert').addEventListener('click',function(){
+    if(!EDITING||!EDITING.name) return;
+    var name=EDITING.name;
+    fetch('/revert?name='+encodeURIComponent(name),{method:'POST'})
+      .then(function(r){return r.json();}).then(function(d){
+        if(!d.ok){ flash('No saved original'); return; }
+        flash('Reverted to original ↩');
+        img=new Image();
+        img.onload=function(){ sizeCanvas(); rot=0;scale=1;ox=0;oy=0;clamp();zoom.value=1;redraw(); };
+        img.src='/photo?name='+encodeURIComponent(name)+'&t='+Date.now();  // reload the restored file
+        load();  // refresh the grid thumbnail
+      }).catch(function(){ flash('Could not reach the TV'); });
+  });
+  document.getElementById('ecancel').addEventListener('click',closeEditor);
+  document.getElementById('edone').addEventListener('click',function(){
+    if(!EDITING||!img){closeEditor();return;}
+    // Render the framed region at TV resolution.
+    var out=document.createElement('canvas'); out.width=1600; out.height=900;
+    paintOutput(out,1600,900);
+    var p=EDITING;
+    out.toBlob(function(b){
+      if(!b){ closeEditor(); return; }
+      if(p.existing){
+        // Overwrite the existing photo on the TV in place (same filename, keeps showcase state).
+        fetch('/edit?name='+encodeURIComponent(p.name),{method:'POST',body:b})
+          .then(function(r){return r.json();}).then(function(d){
+            closeEditor(); flash(d.ok ? 'Photo updated ✔' : 'Could not save'); load();
+          }).catch(function(){ closeEditor(); flash('Could not reach the TV'); });
+      } else {
+        try{URL.revokeObjectURL(p.url);}catch(e){}
+        p.blob=b; p.name=asJpg(p.name); p.url=URL.createObjectURL(b);
+        closeEditor(); renderStrip();
+      }
+    },'image/jpeg',0.9);
+  });
+
+  // pan (pointer = touch + mouse)
+  canvas.addEventListener('pointerdown',function(e){ dragging=true; lastX=e.clientX; lastY=e.clientY;
+    try{canvas.setPointerCapture(e.pointerId);}catch(err){} });
+  canvas.addEventListener('pointermove',function(e){
+    if(!dragging)return;
+    ox+=(e.clientX-lastX); oy+=(e.clientY-lastY); lastX=e.clientX; lastY=e.clientY;
+    clamp(); redraw(); e.preventDefault();
+  });
+  function endDrag(){ dragging=false; }
+  canvas.addEventListener('pointerup',endDrag);
+  canvas.addEventListener('pointercancel',endDrag);
+
+  window.addEventListener('resize',function(){ if(editor.classList.contains('on')&&img){ var ox0=ox/cw, oy0=oy/ch; sizeCanvas(); ox=ox0*cw; oy=oy0*ch; clamp(); redraw(); } });
+
+  load();
+})();
+</script>
+</body>
+</html>
