@@ -204,6 +204,9 @@ The phone page is **`assets/upload.html`** (served by `UploadServer.pageBytes()`
   (better quality; the WebView honours their EXIF). The editor's own output is 1600×900, already safe.
   NOTE: this only fixes **new** uploads; photos added before v4.2 stay oversized until re-added or overwritten
   with a downscaled copy (e.g. pull → PIL `ImageOps.exif_transpose` + resize to 1920 long edge → push back).
+  **VERIFIED on-device (karat, 2026-12-10):** the exact photo that showed the worst seams (a cabinet front with
+  a smooth pale surface) renders completely clean after the fix — magnified screencap of that surface shows no
+  grid; the 25 pre-existing oversized photos were also downscaled + pushed back (folder 53 MB → 13 MB).
 - **⭐ Showcase (v3.3+):** tap any photo in the "On the TV now" grid to star it. When **any** photo is
   starred, the TV plays **only** starred photos (the rest stay saved but hidden); star none and it plays
   them all. Stored in a hidden `.cf-live.json` in the photo folder — `UploadServer.readLive()` is shared
