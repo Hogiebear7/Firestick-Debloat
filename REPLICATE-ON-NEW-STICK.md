@@ -81,6 +81,12 @@ adb -s $IP install -r cflauncher/build/cflauncher.apk
 ```
 Or rebuild from source (needed if you changed anything): `cd cflauncher && bash build.sh` then install.
 
+> ⚠️ **Back up the signing keystore (`cflauncher/cf-release.keystore`).** Every build is signed with it,
+> and Android only lets you update an installed app with an APK signed by the **same** key. If you lose it
+> you can't push updates — you'd have to uninstall CleanFrame and reinstall fresh (losing its grants/state).
+> Keep an **offline** copy (USB stick / password manager); it is deliberately **excluded** from the GitHub
+> source repo and only lives in the local folder and the private backup Release zip.
+
 ## 7. ⭐ Grant the 3 services (THE EASY-TO-FORGET STEP)
 **These are cleared by every reinstall/update of CleanFrame — re-run them after any `install -r`.**
 ```
