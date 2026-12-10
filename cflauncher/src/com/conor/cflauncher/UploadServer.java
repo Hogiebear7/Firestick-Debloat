@@ -3,6 +3,7 @@ package com.conor.cflauncher;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
 
 import org.json.JSONArray;
 
@@ -235,6 +236,7 @@ public class UploadServer {
                             FileOutputStream fos = new FileOutputStream(outF);
                             fos.write(body, cStart, contentEnd - cStart);
                             fos.close();
+                            normalizeImage(outF);   // downscale huge phone photos so the TV GPU doesn't tile them
                             saved++;
                         } catch (Throwable wt) {
                             android.util.Log.w("UploadServer", "save failed for " + fn, wt);
@@ -444,6 +446,72 @@ public class UploadServer {
             bmp.recycle();
             return bos.toByteArray();
         } catch (Throwable t) { return null; }
+    }
+
+    /**
+     * Cap an uploaded photo at MAX_EDGE on its longer side (and bake in any EXIF rotation).
+     * Full-res phone photos (3000-4000px) are far bigger than the 1920x1080 TV; when the WebView
+     * minifies them that hard it rasterises the layer in tiles, and the tile seams show up as a
+     * faint grid over smooth areas. Keeping the longest edge at ~1920 removes the heavy
+     * minification, so no seams -- and it slashes memory/decode load on the stick too.
+     * Small images (already <= MAX_EDGE) are left untouched; the WebView honours their EXIF.
+     * Overwrites the file in place on success; on any failure the original bytes are kept.
+     */
+    static final int MAX_EDGE = 1920;
+    private void normalizeImage(File f) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            int w = o.outWidth, h = o.outHeight;
+            if (w <= 0 || h <= 0) return;                 // not a decodable raster image -> leave as-is
+            if (Math.max(w, h) <= MAX_EDGE) return;       // already small enough -> keep original (better quality)
+
+            int rot = exifRotation(f);
+            int sample = 1, longer = Math.max(w, h);
+            while (longer / (sample * 2) >= MAX_EDGE) sample *= 2;   // cheap power-of-two pre-shrink on decode
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), o2);
+            if (bmp == null) return;
+
+            Bitmap scaled = bmp;
+            int bl = Math.max(bmp.getWidth(), bmp.getHeight());
+            if (bl > MAX_EDGE) {                            // exact high-quality down-scale to the cap
+                float s = (float) MAX_EDGE / bl;
+                scaled = Bitmap.createScaledBitmap(bmp, Math.round(bmp.getWidth() * s),
+                        Math.round(bmp.getHeight() * s), true);
+                if (scaled != bmp) bmp.recycle();
+            }
+            Bitmap outb = scaled;
+            if (rot != 0) {                                 // re-encoding drops EXIF, so bake the rotation in
+                Matrix m = new Matrix(); m.postRotate(rot);
+                outb = Bitmap.createBitmap(scaled, 0, 0, scaled.getWidth(), scaled.getHeight(), m, true);
+                if (outb != scaled) scaled.recycle();
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            outb.compress(Bitmap.CompressFormat.JPEG, 90, bos);
+            outb.recycle();
+            FileOutputStream fos = new FileOutputStream(f);   // overwrite in place, same filename
+            fos.write(bos.toByteArray());
+            fos.close();
+        } catch (Throwable t) {
+            android.util.Log.w("UploadServer", "normalize failed for " + f.getName(), t);
+        }
+    }
+
+    /** Degrees to rotate so the photo is upright, read from its EXIF orientation tag (0 if none). */
+    private int exifRotation(File f) {
+        try {
+            android.media.ExifInterface ex = new android.media.ExifInterface(f.getAbsolutePath());
+            switch (ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL)) {
+                case android.media.ExifInterface.ORIENTATION_ROTATE_90:  return 90;
+                case android.media.ExifInterface.ORIENTATION_ROTATE_180: return 180;
+                case android.media.ExifInterface.ORIENTATION_ROTATE_270: return 270;
+            }
+        } catch (Throwable t) {}
+        return 0;
     }
 
     private boolean deleteNamed(String raw) {

@@ -195,6 +195,15 @@ The phone page is **`assets/upload.html`** (served by `UploadServer.pageBytes()`
   WebView showed the OLD cached bytes after an edit/revert. Fix: `getWallpapers()` and the show-now URL now
   append **`?v=<file.lastModified()>`** to each `file://` URL, so changed content gets a new cache key and
   reloads. (Chromium WebView loads `file://…jpg?v=123` fine and ignores the query for the file lookup.)
+- **Auto-downscale uploads (v4.2+):** full-res phone photos (3000–4000px) are far bigger than the 1920×1080
+  TV. When the WebView minifies them that hard it rasterises the layer in **tiles**, and the tile seams show
+  as a faint **grid** over smooth areas (walls, sky, cabinet fronts). Fix: `UploadServer.normalizeImage()`
+  caps every upload at **1920px on the long edge** (`MAX_EDGE`) and re-encodes JPEG q90, baking in EXIF
+  rotation (via `exifRotation()`), so there's no heavy minification and no seams — and it slashes memory/decode
+  load on the stick. Called right after each save in `handleUpload()`. Images already ≤1920 are left untouched
+  (better quality; the WebView honours their EXIF). The editor's own output is 1600×900, already safe.
+  NOTE: this only fixes **new** uploads; photos added before v4.2 stay oversized until re-added or overwritten
+  with a downscaled copy (e.g. pull → PIL `ImageOps.exif_transpose` + resize to 1920 long edge → push back).
 - **⭐ Showcase (v3.3+):** tap any photo in the "On the TV now" grid to star it. When **any** photo is
   starred, the TV plays **only** starred photos (the rest stay saved but hidden); star none and it plays
   them all. Stored in a hidden `.cf-live.json` in the photo folder — `UploadServer.readLive()` is shared
